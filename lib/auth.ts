@@ -34,6 +34,14 @@ export function validUsername(value: string) {
   return /^[a-z0-9._-]{3,40}$/.test(value);
 }
 
+export function normalizeEmail(value: string) {
+  return value.trim().toLocaleLowerCase("pt-BR");
+}
+
+export function validEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
+}
+
 export function validPassword(value: string) {
   return value.length >= PASSWORD_MIN_LENGTH && value.length <= PASSWORD_MAX_LENGTH;
 }
@@ -73,7 +81,7 @@ export function safeEqual(left: string, right: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function tokenHash(token: string) {
+export function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 

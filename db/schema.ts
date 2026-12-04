@@ -5,6 +5,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   username: text("username").notNull().unique(),
+  email: text("email").unique(),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("operador"),
   active: boolean("active").notNull().default(true),
@@ -25,6 +26,18 @@ export const storageCabinets = pgTable("storage_cabinets", {
   number: integer("number").primaryKey(),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
+
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  usedAt: bigint("used_at", { mode: "number" }),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_password_reset_user_id").on(table.userId),
+  index("idx_password_reset_expires_at").on(table.expiresAt),
+]);
 
 export const inventoryItems = pgTable("inventory_items", {
   id: serial("id").primaryKey(),

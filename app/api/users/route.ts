@@ -2,13 +2,13 @@ import { asc, eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { getDb } from "@/db";
 import { sessions, users } from "@/db/schema";
-import { forbidden, getRequestUser, hashPassword, isTrustedMutationRequest, normalizeUsername, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, unauthorized, untrustedRequest, validPassword, validUsername } from "@/lib/auth";
+import { forbidden, getRequestUser, hashPassword, isTrustedMutationRequest, normalizeEmail, normalizeUsername, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, unauthorized, untrustedRequest, validEmail, validPassword, validUsername } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   const current = await getRequestUser(request);
   if (!current) return unauthorized();
   if (current.role !== "administrador") return forbidden();
-  const rows = await getDb().select({ id: users.id, name: users.name, username: users.username, role: users.role, active: users.active, createdAt: users.createdAt }).from(users).orderBy(asc(users.name));
+  const rows = await getDb().select({ id: users.id, name: users.name, username: users.username, email: users.email, role: users.role, active: users.active, createdAt: users.createdAt }).from(users).orderBy(asc(users.name));
   return Response.json({ users: rows });
 }
 
@@ -24,21 +24,38 @@ export async function POST(request: NextRequest) {
   if (payload.action === "create") {
     const name = String(payload.name ?? "").trim().slice(0, 100);
     const username = normalizeUsername(String(payload.username ?? ""));
+    const email = normalizeEmail(String(payload.email ?? ""));
     const password = String(payload.password ?? "");
     const role = payload.role === "administrador" ? "administrador" : "operador";
     if (!name) return Response.json({ error: "Informe o nome." }, { status: 400 });
     if (!validUsername(username)) return Response.json({ error: "Usuário inválido. Informe pelo menos 3 letras ou números." }, { status: 400 });
+    if (!validEmail(email)) return Response.json({ error: "Informe um e-mail válido." }, { status: 400 });
     if (!validPassword(password)) return Response.json({ error: `A senha deve ter entre ${PASSWORD_MIN_LENGTH} e ${PASSWORD_MAX_LENGTH} caracteres.` }, { status: 400 });
     const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.username, username)).limit(1);
     if (existingUser) return Response.json({ error: `O usuário “${username}” já existe. Escolha outro nome de usuário.` }, { status: 409 });
     try {
-      await db.insert(users).values({ name, username, passwordHash: await hashPassword(password), role, createdAt: now, updatedAt: now });
+      await db.insert(users).values({ name, username, email, passwordHash: await hashPassword(password), role, createdAt: now, updatedAt: now });
       return Response.json({ message: `Usuário criado com sucesso. Login: ${username}` }, { status: 201 });
     } catch (error) {
       const databaseError = error as Error & { cause?: { code?: string } };
       if (databaseError.cause?.code === "23505" || databaseError.message.includes("unique")) {
         return Response.json({ error: "Este nome de usuário já está em uso." }, { status: 409 });
       }
+      throw error;
+    }
+  }
+
+  if (payload.action === "update_email") {
+    const id = Number(payload.id);
+    const email = normalizeEmail(String(payload.email ?? ""));
+    if (!Number.isInteger(id)) return Response.json({ error: "Usuário inválido." }, { status: 400 });
+    if (!validEmail(email)) return Response.json({ error: "Informe um e-mail válido." }, { status: 400 });
+    try {
+      await db.update(users).set({ email, updatedAt: now }).where(eq(users.id, id));
+      return Response.json({ message: "E-mail atualizado. A recuperação de senha já pode ser utilizada." });
+    } catch (error) {
+      const databaseError = error as Error & { cause?: { code?: string } };
+      if (databaseError.cause?.code === "23505" || databaseError.message.includes("unique")) return Response.json({ error: "Este e-mail já pertence a outro usuário." }, { status: 409 });
       throw error;
     }
   }

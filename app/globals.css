@@ -113,6 +113,7 @@ button { cursor: pointer; }
 .login-form .login-recovery-link { margin: 0; padding: .35rem; border: 0; color: #0b6170; background: transparent; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .login-form .login-recovery-link:hover { color: #084a56; }
 .login-error { padding: .7rem .8rem; border: 1px solid #efc5cb; border-radius: 10px; color: #973542; background: #fff0f2; font-size: .82rem; }
+.login-success { margin: 1.25rem 0; padding: .8rem; border: 1px solid #b9dfd1; border-radius: 10px; color: #126b52; background: #e8f8f1; font-size: .86rem; line-height: 1.5; }
 .login-loading { display: flex; align-items: center; gap: .6rem; min-height: 120px; color: #718196; }
 .login-panel > footer { margin-top: 1.5rem; color: #8695a6; font-size: .75rem; }
 .login-panel > footer span { color: #3ea9ae; }

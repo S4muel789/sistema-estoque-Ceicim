@@ -12,6 +12,7 @@ export default function LoginForm() {
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/setup-status", { cache: "no-store" })
@@ -28,12 +29,14 @@ export default function LoginForm() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setSuccess("");
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
     try {
       const endpoint = needsSetup ? "/api/auth/setup" : recovering ? "/api/auth/recover" : "/api/auth/login";
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível entrar.");
+      if (recovering) { setSuccess(result.message); return; }
       window.location.assign("/dashboard");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Não foi possível entrar.");
@@ -54,16 +57,15 @@ export default function LoginForm() {
           <span className="login-icon"><KeyRound /></span>
           <p className="eyebrow">{needsSetup ? "Configuração inicial" : recovering ? "Recuperação segura" : "Bem-vindo"}</p>
           <h2>{needsSetup ? "Criar administrador" : recovering ? "Recuperar acesso" : "Entrar no sistema"}</h2>
-          <p>{needsSetup ? "Crie a primeira conta administrativa usando o código de ativação." : recovering ? "Confirme o usuário e o código administrativo para definir uma nova senha." : "Use seu usuário e sua senha próprios."}</p>
+          <p>{needsSetup ? "Crie a primeira conta administrativa usando o código de ativação." : recovering ? "Informe o e-mail cadastrado. Você receberá um link temporário para criar uma nova senha." : "Use seu usuário e sua senha próprios."}</p>
           {checking ? <div className="login-loading"><LoaderCircle className="spin" /> Verificando sistema...</div> : (
             <form onSubmit={submit} className="login-form">
-              {needsSetup && <><label className="field"><span>Nome completo</span><Input name="name" autoComplete="name" required /></label><label className="field"><span>Código de ativação</span><PasswordInput name="setupKey" autoComplete="one-time-code" required /></label></>}
-              <label className="field"><span>Usuário</span><Input name="username" autoComplete="username" placeholder="ex.: samuel" required autoFocus={!needsSetup} /></label>
-              {recovering && <label className="field"><span>Código administrativo de recuperação</span><PasswordInput name="recoveryKey" autoComplete="one-time-code" required /></label>}
-              <label className="field"><span>{recovering ? "Nova senha" : "Senha"}</span><PasswordInput name={recovering ? "newPassword" : "password"} minLength={needsSetup || recovering ? 10 : undefined} maxLength={128} autoComplete={needsSetup || recovering ? "new-password" : "current-password"} required /></label>
+              {needsSetup && <><label className="field"><span>Nome completo</span><Input name="name" autoComplete="name" required /></label><label className="field"><span>E-mail</span><Input name="email" type="email" autoComplete="email" required /></label><label className="field"><span>Código de ativação</span><PasswordInput name="setupKey" autoComplete="one-time-code" required /></label></>}
+              {recovering ? <label className="field"><span>E-mail cadastrado</span><Input name="email" type="email" autoComplete="email" required autoFocus /></label> : <><label className="field"><span>Usuário</span><Input name="username" autoComplete="username" placeholder="ex.: samuel" required autoFocus={!needsSetup} /></label><label className="field"><span>Senha</span><PasswordInput name="password" minLength={needsSetup ? 10 : undefined} maxLength={128} autoComplete={needsSetup ? "new-password" : "current-password"} required /></label></>}
               {error && <div className="login-error">{error}</div>}
-              <Button type="submit" size="lg" disabled={busy}>{busy ? <><LoaderCircle className="spin" /> Aguarde...</> : needsSetup ? "Criar conta e entrar" : recovering ? "Redefinir senha e entrar" : "Entrar"}</Button>
-              {!needsSetup && <button type="button" className="login-recovery-link" onClick={() => { setRecovering((value) => !value); setError(""); }}>{recovering ? "Voltar ao login" : "Esqueci minha senha"}</button>}
+              {success && <div className="login-success">{success}</div>}
+              {!success && <Button type="submit" size="lg" disabled={busy}>{busy ? <><LoaderCircle className="spin" /> Aguarde...</> : needsSetup ? "Criar conta e entrar" : recovering ? "Enviar link de recuperação" : "Entrar"}</Button>}
+              {!needsSetup && <button type="button" className="login-recovery-link" onClick={() => { setRecovering((value) => !value); setError(""); setSuccess(""); }}>{recovering ? "Voltar ao login" : "Esqueci minha senha"}</button>}
             </form>
           )}
         </div>

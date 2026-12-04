@@ -1,59 +1,41 @@
-import { eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { and, desc, eq, gt, isNull, lte } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
 import { getDb } from "@/db";
-import { sessions, users } from "@/db/schema";
-import {
-  hashPassword,
-  isTrustedMutationRequest,
-  issueSession,
-  normalizeUsername,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  safeEqual,
-  untrustedRequest,
-  validPassword,
-  validUsername,
-} from "@/lib/auth";
+import { passwordResetTokens, users } from "@/db/schema";
+import { isTrustedMutationRequest, normalizeEmail, tokenHash, untrustedRequest, validEmail } from "@/lib/auth";
+import { sendPasswordResetEmail } from "@/lib/email";
+
+const RESET_TTL = 30 * 60 * 1000;
+const REQUEST_INTERVAL = 5 * 60 * 1000;
+const GENERIC_MESSAGE = "Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.";
 
 export async function POST(request: Request) {
   if (!isTrustedMutationRequest(request)) return untrustedRequest();
-
   const payload = await request.json() as Record<string, unknown>;
-  const username = normalizeUsername(String(payload.username ?? ""));
-  const recoveryKey = String(payload.recoveryKey ?? "");
-  const newPassword = String(payload.newPassword ?? "");
-  const expectedKey = process.env.SETUP_KEY ?? "";
-
-  if (!validUsername(username)) {
-    return NextResponse.json({ error: "Dados de recuperação inválidos." }, { status: 400 });
-  }
-  if (!validPassword(newPassword)) {
-    return NextResponse.json(
-      { error: `A nova senha deve ter entre ${PASSWORD_MIN_LENGTH} e ${PASSWORD_MAX_LENGTH} caracteres.` },
-      { status: 400 },
-    );
-  }
-  if (!expectedKey || !safeEqual(recoveryKey, expectedKey)) {
-    return NextResponse.json({ error: "Dados de recuperação inválidos." }, { status: 403 });
-  }
+  const email = normalizeEmail(String(payload.email ?? ""));
+  if (!validEmail(email)) return Response.json({ error: "Informe um e-mail válido." }, { status: 400 });
 
   const db = getDb();
-  const [user] = await db.select({ id: users.id, active: users.active }).from(users).where(eq(users.username, username)).limit(1);
-  if (!user || !user.active) {
-    return NextResponse.json({ error: "Dados de recuperação inválidos." }, { status: 403 });
+  const now = Date.now();
+  await db.delete(passwordResetTokens).where(lte(passwordResetTokens.expiresAt, now));
+  const [user] = await db.select({ id: users.id, name: users.name, email: users.email, active: users.active })
+    .from(users).where(eq(users.email, email)).limit(1);
+  if (!user?.active || !user.email) return Response.json({ message: GENERIC_MESSAGE });
+
+  const [recent] = await db.select({ id: passwordResetTokens.id }).from(passwordResetTokens)
+    .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.createdAt, now - REQUEST_INTERVAL)))
+    .orderBy(desc(passwordResetTokens.createdAt)).limit(1);
+  if (recent) return Response.json({ message: GENERIC_MESSAGE });
+
+  const token = randomBytes(32).toString("base64url");
+  const [created] = await db.insert(passwordResetTokens).values({ userId: user.id, tokenHash: tokenHash(token), createdAt: now, expiresAt: now + RESET_TTL }).returning({ id: passwordResetTokens.id });
+  const baseUrl = (process.env.APP_URL || new URL(request.url).origin).replace(/\/$/, "");
+  try {
+    await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl: `${baseUrl}/redefinir-senha?token=${encodeURIComponent(token)}` });
+  } catch (error) {
+    await db.delete(passwordResetTokens).where(eq(passwordResetTokens.id, created.id));
+    console.error("Falha no envio da recuperação de senha:", error);
+    return Response.json({ error: "O envio de e-mail ainda não está configurado. Procure um administrador." }, { status: 503 });
   }
-
-  await db.transaction(async (transaction) => {
-    await transaction.update(users).set({
-      passwordHash: await hashPassword(newPassword),
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-      updatedAt: Date.now(),
-    }).where(eq(users.id, user.id));
-    await transaction.delete(sessions).where(eq(sessions.userId, user.id));
-  });
-
-  const response = NextResponse.json({ success: true });
-  await issueSession(response, user.id);
-  return response;
+  return Response.json({ message: GENERIC_MESSAGE });
 }
