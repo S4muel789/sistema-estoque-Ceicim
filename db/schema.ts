@@ -93,3 +93,24 @@ export const visits = pgTable("visits", {
   index("idx_visits_date_time").on(table.visitDate, table.startTime),
   index("idx_visits_status").on(table.status),
 ]);
+
+export const hangmanQuestions = pgTable("hangman_questions", {
+  id: serial("id").primaryKey(),
+  clue: text("clue").notNull(),
+  answer: text("answer").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+}, (table) => [index("idx_hangman_questions_active").on(table.active)]);
+
+export const hangmanScores = pgTable("hangman_scores", {
+  id: serial("id").primaryKey(),
+  playerName: text("player_name").notNull(),
+  correctAnswers: integer("correct_answers").notNull(),
+  totalQuestions: integer("total_questions").notNull(),
+  durationMs: integer("duration_ms").notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_hangman_scores_ranking").on(table.correctAnswers, table.durationMs),
+  index("idx_hangman_scores_created_at").on(table.createdAt),
+]);

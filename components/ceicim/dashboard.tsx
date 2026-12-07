@@ -14,6 +14,7 @@ import {
   Download,
   FileDown,
   FileText,
+  Gamepad2,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -513,6 +514,11 @@ export default function Dashboard({ user }: { user: CurrentUser }) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip="Forca Espacial" className="nav-button">
+                    <a href="/jogos/forca"><Gamepad2 /><span>Forca Espacial</span></a>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
                 {isAdmin && <SidebarMenuItem><SidebarMenuButton onClick={() => window.location.assign("/usuarios")} tooltip="Usuários" className="nav-button"><UserCog /><span>Usuários</span></SidebarMenuButton></SidebarMenuItem>}
               </SidebarMenu>
             </SidebarGroupContent>
