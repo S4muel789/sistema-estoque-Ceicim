@@ -680,7 +680,7 @@ export default function Dashboard({ user }: { user: CurrentUser }) {
           {view === "sobre" && <AboutSystemView />}
         </main>
 
-        <footer className="app-footer">Sistema de Gestão do CEICIM <span>•</span> Desenvolvido por Samuel Ladeia</footer>
+        <footer className="app-footer">Sistema de Gestão do CEICIM <span>•</span> Desenvolvido por <a href="https://www.linkedin.com/in/samuel-ladeia" target="_blank" rel="noopener noreferrer">Samuel Ladeia</a></footer>
       </SidebarInset>
 
       <Dialog open={itemDialog} onOpenChange={(open) => { setItemDialog(open); if (!open) setEditingItem(null); }}>

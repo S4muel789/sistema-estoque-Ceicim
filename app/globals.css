@@ -409,6 +409,8 @@ button { cursor: pointer; }
 .error-banner span { margin-top: .15rem; font-size: .8rem; }
 .app-footer { padding: 1.2rem 2rem 1.7rem; color: #8a98a9; font-size: .75rem; text-align: center; }
 .app-footer span { margin: 0 .4rem; color: #46aeb1; }
+.app-footer a, .login-panel footer a { color: #167b82; font-weight: 700; text-decoration: none; transition: color .2s ease; }
+.app-footer a:hover, .login-panel footer a:hover { color: #0b5258; text-decoration: underline; }
 
 @media (max-width: 1180px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }

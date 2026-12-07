@@ -69,7 +69,7 @@ export default function LoginForm() {
             </form>
           )}
         </div>
-        <footer>Sistema de Gestão do CEICIM <span>•</span> Desenvolvido por Samuel Ladeia</footer>
+        <footer>Sistema de Gestão do CEICIM <span>•</span> Desenvolvido por <a href="https://www.linkedin.com/in/samuel-ladeia" target="_blank" rel="noopener noreferrer">Samuel Ladeia</a></footer>
       </section>
     </main>
   );
