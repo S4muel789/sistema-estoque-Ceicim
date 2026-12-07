@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Clock3, Medal, Pencil, Plus, RotateCcw, Save, Settings2, Trash2, Trophy, X } from "lucide-react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Clock3, Maximize2, Medal, Minimize2, Pencil, Plus, RotateCcw, Save, Settings2, Trash2, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -98,6 +98,8 @@ export default function HangmanGame({ user }: { user: User }) {
   const [managerOpen, setManagerOpen] = useState(false);
   const [editing, setEditing] = useState<Question | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const boardRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try { setData(await api()); }
@@ -114,6 +116,11 @@ export default function HangmanGame({ user }: { user: User }) {
     const timer = window.setInterval(() => setDuration(Date.now() - startedAt), 100);
     return () => window.clearInterval(timer);
   }, [phase, startedAt]);
+  useEffect(() => {
+    const updateFullscreen = () => setFullscreen(document.fullscreenElement === boardRef.current);
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreen);
+  }, []);
 
   const activeQuestions = useMemo(() => data.questions.filter((question) => question.active), [data.questions]);
   const current = deck[roundIndex];
@@ -162,6 +169,15 @@ export default function HangmanGame({ user }: { user: User }) {
     setPhase("idle"); setDeck([]); setRoundIndex(0); setChosen([]); setMistakes(0); setCorrect(0); setDuration(0); setRoundWon(false);
   }
 
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await boardRef.current?.requestFullscreen();
+    } catch {
+      toast.error("Este aparelho não permitiu abrir a tela inteira.");
+    }
+  }
+
   async function saveQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true);
     const form = new FormData(event.currentTarget);
@@ -203,8 +219,8 @@ export default function HangmanGame({ user }: { user: User }) {
         <div className="question-list">{data.questions.map((question) => <article key={question.id} className={!question.active ? "question-disabled" : ""}><div><strong>{question.clue}</strong><span>Resposta: {question.answer}</span></div><div><Button size="sm" variant="outline" disabled={busy} onClick={() => void updateQuestion(question, { active: !question.active })}>{question.active ? "Desativar" : "Ativar"}</Button><Button size="icon-sm" variant="ghost" aria-label="Editar pergunta" onClick={() => setEditing(question)}><Pencil /></Button><Button size="icon-sm" variant="ghost" aria-label="Excluir pergunta" disabled={busy} onClick={() => void deleteQuestion(question)}><Trash2 /></Button></div></article>)}</div>
       </section>}
 
-      <section className="blackboard">
-        <header className="board-header"><div><span>MISSÃO CEICIM</span><h1>Forca Espacial</h1><p>Descubra as palavras antes que o astronauta fique completo.</p></div><div className="game-clock"><Clock3 /><span>Tempo</span><strong>{formatTime(duration)}</strong></div></header>
+      <section className="blackboard" ref={boardRef}>
+        <header className="board-header"><div><span>MISSÃO CEICIM</span><h1>Forca Espacial</h1><p>Descubra as palavras antes que o astronauta fique completo.</p></div><div className="board-controls"><div className="game-clock"><Clock3 /><span>Tempo</span><strong>{formatTime(duration)}</strong></div><button className="fullscreen-button" type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"} title={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"}>{fullscreen ? <Minimize2 /> : <Maximize2 />}<span>{fullscreen ? "Sair" : "Tela inteira"}</span></button></div></header>
 
         {loading ? <div className="game-message">Carregando missão...</div> : phase === "idle" ? <form className="player-start" onSubmit={startGame}><label><span>Nome ou apelido do jogador</span><Input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} placeholder="Digite seu nome" autoFocus /></label><Button type="submit">Começar missão</Button><small>{activeQuestions.length} {activeQuestions.length === 1 ? "pergunta ativa" : "perguntas ativas"}</small></form> : phase === "finished" ? <div className="final-card"><Trophy /><span>Missão concluída!</span><h2>{playerName}, você acertou {correct} de {deck.length}</h2><p>Tempo final: <strong>{formatTime(duration)}</strong></p><Button onClick={resetGame}><RotateCcw />Jogar novamente</Button></div> : current && <>
           <div className="round-progress"><span>{playerName}</span><strong>Pergunta {roundIndex + 1} de {deck.length}</strong><span>{correct} acerto(s)</span></div>
