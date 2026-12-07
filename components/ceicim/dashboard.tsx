@@ -15,6 +15,7 @@ import {
   FileDown,
   FileText,
   Gamepad2,
+  Info,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -88,7 +89,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Toaster } from "@/components/ui/sonner";
 
-type View = "inicio" | "estoque" | "armarios" | "movimentar" | "agenda" | "documentos" | "arquivados";
+type View = "inicio" | "estoque" | "armarios" | "movimentar" | "agenda" | "documentos" | "arquivados" | "sobre";
 
 type Item = {
   id: number;
@@ -157,6 +158,7 @@ const navItems: { value: View; label: string; icon: typeof LayoutDashboard }[] =
   { value: "agenda", label: "Agenda de visitas", icon: CalendarDays },
   { value: "documentos", label: "Documentos de Estagiário", icon: FileText },
   { value: "arquivados", label: "Arquivados", icon: Archive },
+  { value: "sobre", label: "Sobre o Sistema", icon: Info },
 ];
 
 function dateKey(date: Date) {
@@ -674,6 +676,8 @@ export default function Dashboard({ user }: { user: CurrentUser }) {
               </article>
             </section>
           )}
+
+          {view === "sobre" && <AboutSystemView />}
         </main>
 
         <footer className="app-footer">Sistema de Gestão do CEICIM <span>•</span> Desenvolvido por Samuel Ladeia</footer>
@@ -807,6 +811,32 @@ function DocumentsView() {
           </Table>
         ) : <EmptyState icon={FileText} title="Nenhum documento enviado" text="Envie o primeiro arquivo para deixá-lo disponível aos próximos estagiários." />}
       </article>
+    </section>
+  );
+}
+
+function AboutSystemView() {
+  const features = [
+    { icon: Boxes, title: "Controle de estoque", text: "Cadastra materiais e equipamentos, controla quantidades, unidades, categorias e estoque mínimo." },
+    { icon: Warehouse, title: "Organização por armários", text: "Mostra onde cada item está guardado e também permite cadastrar materiais que não ficam em armários." },
+    { icon: ArrowUpFromLine, title: "Saída de materiais", text: "Registra quantidade retirada, setor de destino, responsável e observação, preservando a rastreabilidade." },
+    { icon: CalendarDays, title: "Controle de visitas", text: "Organiza escolas e grupos pelo calendário e permite anexar a ficha de visitantes em PDF a cada agendamento." },
+    { icon: FileText, title: "Documentos de estagiário", text: "Armazena modelos, justificativas e comprovantes para facilitar o trabalho dos atuais e futuros estagiários." },
+    { icon: Gamepad2, title: "Forca Espacial", text: "Oferece uma atividade educativa com perguntas administráveis, cronômetro, astronauta e ranking com pódio." },
+  ];
+  return (
+    <section className="view-stack about-system">
+      <div className="about-hero">
+        <div><p className="eyebrow">CEICIM · Gestão integrada</p><h2>Sobre o Sistema</h2><p>Uma plataforma criada para organizar o estoque, as visitas, os documentos e as atividades educativas do laboratório em um único ambiente seguro.</p></div>
+        <span><ShieldCheck /></span>
+      </div>
+      <div className="about-feature-grid">{features.map(({ icon: Icon, title, text }) => <article className="about-feature" key={title}><span><Icon /></span><div><h3>{title}</h3><p>{text}</p></div></article>)}</div>
+      <div className="about-columns">
+        <article className="panel about-panel"><div className="panel-heading"><div><p className="eyebrow">Como funciona</p><h3>Fluxo simples e seguro</h3></div></div><ol><li><strong>Entre com seu usuário e senha.</strong><span>Cada pessoa utiliza uma conta individual.</span></li><li><strong>Escolha a função no menu.</strong><span>Estoque, armários, saídas, visitas, documentos ou jogo.</span></li><li><strong>Registre as informações.</strong><span>Os dados ficam salvos para consulta nos aparelhos autorizados.</span></li><li><strong>Acompanhe e atualize.</strong><span>O sistema mostra saldos, alertas, agenda e arquivos de forma organizada.</span></li></ol></article>
+        <article className="panel about-panel"><div className="panel-heading"><div><p className="eyebrow">Perfis de acesso</p><h3>Administrador e operador</h3></div></div><div className="about-roles"><div><Badge>Administrador</Badge><p>Gerencia usuários, edita itens, administra perguntas do jogo e executa funções exclusivas de segurança.</p></div><div><Badge variant="secondary">Operador</Badge><p>Consulta o estoque, registra saídas, organiza visitas, anexa fichas e utiliza as funções operacionais permitidas.</p></div></div></article>
+      </div>
+      <article className="about-security"><ShieldCheck /><div><strong>Proteção das informações</strong><p>O sistema utiliza autenticação, permissões por perfil, conexão segura e banco de dados protegido. As ações administrativas ficam restritas ao administrador.</p></div></article>
+      <p className="about-credit">Sistema desenvolvido por <strong>Samuel Ladeia</strong> para o Centro Educacional Inovação de Ciências — CEICIM.</p>
     </section>
   );
 }
