@@ -639,7 +639,7 @@ export default function Dashboard({ user }: { user: CurrentUser }) {
 
           {view === "agenda" && (
             <section className="view-stack">
-              <div className="section-actions"><div><p className="eyebrow">Organização das visitas</p><h2>Agenda do CEICIM</h2><p>Visualize horários, grupos e quantidade de visitantes.</p></div><Button onClick={() => openNewVisit(selectedDate)}><CalendarDays />Nova visita</Button></div>
+              <div className="section-actions"><div><p className="eyebrow">Gerenciamento e controle de visitas</p><h2>Agenda de visitas do CEICIM</h2><p>Organize os grupos pelo calendário e anexe a ficha com a lista de visitantes em PDF.</p></div><Button onClick={() => openNewVisit(selectedDate)}><CalendarDays />Nova visita</Button></div>
               <div className="agenda-layout">
                 <article className="panel calendar-panel">
                   <div className="calendar-header"><div><strong>{monthNames[monthCursor.getMonth()]}</strong><span>{monthCursor.getFullYear()}</span></div><div><Button variant="ghost" size="icon" aria-label="Mês anterior" onClick={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1))}><ChevronLeft /></Button><Button variant="outline" size="sm" onClick={() => setMonthCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Hoje</Button><Button variant="ghost" size="icon" aria-label="Próximo mês" onClick={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1))}><ChevronRight /></Button></div></div>
@@ -719,6 +719,7 @@ export default function Dashboard({ user }: { user: CurrentUser }) {
             <label className="field full"><span>Observações</span><Textarea name="notes" defaultValue={editingVisit?.notes ?? ""} placeholder="Informações importantes para a equipe" /></label>
             <DialogFooter className="full"><Button type="button" variant="outline" onClick={() => setVisitDialog(false)}>Cancelar</Button><Button type="submit" disabled={busy}>{busy ? "Salvando..." : editingVisit?.id ? "Salvar alterações" : "Agendar visita"}</Button></DialogFooter>
           </form>
+          {editingVisit?.id ? <VisitDocuments visit={editingVisit} /> : <div className="visit-document-hint"><FileText /><div><strong>Ficha com a lista de visitantes</strong><span>Primeiro salve o agendamento. Depois, abra novamente a visita para enviar o PDF correspondente a esse dia.</span></div></div>}
         </DialogContent>
       </Dialog>
 
@@ -806,6 +807,64 @@ function DocumentsView() {
           </Table>
         ) : <EmptyState icon={FileText} title="Nenhum documento enviado" text="Envie o primeiro arquivo para deixá-lo disponível aos próximos estagiários." />}
       </article>
+    </section>
+  );
+}
+
+function VisitDocuments({ visit }: { visit: Visit }) {
+  const [documents, setDocuments] = useState<StoredDocument[]>([]);
+  const [loadingFiles, setLoadingFiles] = useState(true);
+  const [uploadingFile, setUploadingFile] = useState(false);
+
+  const loadVisitDocuments = useCallback(async () => {
+    setLoadingFiles(true);
+    try {
+      const response = await fetch(`/api/visit-documents?visitId=${visit.id}`, { cache: "no-store" });
+      const result = await response.json() as { documents?: StoredDocument[]; error?: string };
+      if (response.status === 401) { window.location.assign("/"); return; }
+      if (!response.ok) throw new Error(result.error || "Não foi possível carregar as fichas da visita.");
+      setDocuments(result.documents ?? []);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível carregar as fichas da visita.");
+    } finally {
+      setLoadingFiles(false);
+    }
+  }, [visit.id]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadVisitDocuments(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadVisitDocuments]);
+
+  async function uploadVisitDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    formData.set("visitId", String(visit.id));
+    setUploadingFile(true);
+    try {
+      const response = await fetch("/api/visit-documents", { method: "POST", body: formData });
+      const result = await response.json() as { error?: string };
+      if (response.status === 401) { window.location.assign("/"); return; }
+      if (!response.ok) throw new Error(result.error || "Não foi possível enviar a ficha da visita.");
+      form.reset();
+      toast.success("Ficha de visitantes enviada com sucesso.");
+      await loadVisitDocuments();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar a ficha da visita.");
+    } finally {
+      setUploadingFile(false);
+    }
+  }
+
+  return (
+    <section className="visit-documents">
+      <div className="visit-documents-heading"><div><p className="eyebrow">Controle da visita</p><h3>Ficha de visitantes — {formatDate(visit.visitDate)}</h3><span>{visit.institution}</span></div>{!loadingFiles && <Badge variant="secondary">{documents.length} {documents.length === 1 ? "ficha" : "fichas"}</Badge>}</div>
+      <form onSubmit={uploadVisitDocument} className="visit-document-upload">
+        <label className="field"><span>Lista de nomes em PDF</span><Input name="file" type="file" accept="application/pdf,.pdf" required /><small>Somente PDF, com no máximo 10 MB.</small></label>
+        <Button type="submit" disabled={uploadingFile}>{uploadingFile ? <><RefreshCw className="spin" />Enviando...</> : <><Upload />Adicionar ficha</>}</Button>
+      </form>
+      {loadingFiles ? <div className="visit-documents-loading"><RefreshCw className="spin" />Carregando fichas...</div> : documents.length ? <div className="visit-document-list">{documents.map((document) => <div key={document.pathname}><FileText /><span><strong>{document.name}</strong><small>{formatFileSize(document.size)} · {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(document.uploadedAt))}</small></span><Button type="button" variant="outline" size="sm" onClick={() => window.location.assign(`/api/visit-documents/download?pathname=${encodeURIComponent(document.pathname)}`)}><Download />Baixar</Button></div>)}</div> : <p className="visit-documents-empty">Nenhuma ficha anexada a esta visita.</p>}
     </section>
   );
 }

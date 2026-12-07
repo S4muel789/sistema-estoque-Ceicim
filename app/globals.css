@@ -353,6 +353,24 @@ button { cursor: pointer; }
 .day-visit-card > small { display: flex; align-items: center; gap: .32rem; color: #748397; }
 .day-visit-card > small svg { width: 13px; }
 .day-visit-card > svg { position: absolute; right: .75rem; bottom: .9rem; width: 15px; color: #92a0ad; }
+.visit-document-hint { display: flex; align-items: flex-start; gap: .75rem; padding: .85rem 1rem; border: 1px dashed #b9d9da; border-radius: 12px; color: #175e67; background: #f0fafa; }
+.visit-document-hint > svg { flex: 0 0 auto; width: 20px; margin-top: .1rem; }
+.visit-document-hint > div { display: grid; gap: .2rem; }
+.visit-document-hint span { color: #66808a; font-size: .78rem; }
+.visit-documents { display: grid; gap: .85rem; padding-top: 1rem; border-top: 1px solid #e3e9ee; }
+.visit-documents-heading { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.visit-documents-heading h3 { margin: .15rem 0; color: #17304a; font-size: .98rem; }
+.visit-documents-heading span { color: #718093; font-size: .76rem; }
+.visit-document-upload { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .75rem; padding: .85rem; border-radius: 12px; background: #f5f8fa; }
+.visit-document-upload button { margin-bottom: 1px; }
+.visit-document-list { display: grid; gap: .45rem; }
+.visit-document-list > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .65rem; padding: .65rem .75rem; border: 1px solid #e1e8ed; border-radius: 10px; background: #fff; }
+.visit-document-list > div > svg { width: 20px; color: #0b7882; }
+.visit-document-list span { display: grid; min-width: 0; }
+.visit-document-list strong { overflow: hidden; color: #17304a; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.visit-document-list small { margin-top: .15rem; color: #7c8997; font-size: .7rem; }
+.visit-documents-loading, .visit-documents-empty { display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 56px; margin: 0; color: #7a8997; font-size: .78rem; }
+.visit-documents-loading svg { width: 16px; }
 
 .error-banner { display: flex; align-items: center; gap: .8rem; margin-bottom: 1.2rem; padding: .8rem 1rem; border: 1px solid #efc5cb; border-radius: 12px; color: #8e3340; background: #fff0f2; }
 .error-banner > svg { width: 20px; }
@@ -401,6 +419,8 @@ button { cursor: pointer; }
   .more-events { display: none; }
   .week-header span { padding: .45rem .1rem; font-size: .62rem; }
   .calendar-header { padding: .8rem; }
+  .visit-document-upload { grid-template-columns: 1fr; }
+  .visit-document-upload button { width: 100%; }
   .calendar-header strong { font-size: 1rem; }
   .app-footer { padding-inline: 1rem; }
 }
