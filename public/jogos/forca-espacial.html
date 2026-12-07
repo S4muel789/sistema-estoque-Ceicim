@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forca Espacial · CEICIM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:clamp(10px,3vw,30px);background:#32271e;color:#f5f4df;font:18px system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:clamp(15px,4vw,44px);border:8px solid #946a45;border-radius:15px;background:radial-gradient(ellipse at 30% 0,#31413a,#182823 72%);box-shadow:inset 0 0 24px #0008,0 8px 24px #0006}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font: bold clamp(2.1rem,6vw,4rem)/1.02 "Comic Sans MS","Segoe Print",cursive;margin:6px 0 12px;color:#fff5d8}small{letter-spacing:.16em;color:#acdcc6} .clock{color:#ffd98b;border:1px dashed currentColor;border-radius:10px;padding:10px 14px;text-align:center}.clock span{display:block;font-size:14px}.clock strong{font-size:28px;font-variant-numeric:tabular-nums}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,240px);align-items:center;gap:22px;margin:16px 0}h2{font-size:clamp(1.16rem,3vw,1.65rem);font-weight:600;margin:0 0 16px}.word{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}.letter{min-width:clamp(14px,3vw,28px);height:34px;border-bottom:2px solid #e7e3c9;text-align:center;font-weight:bold}.letter.space{border:0;min-width:10px}.status{min-height:2.8em;color:#ffdc96;margin:12px 0 0}.picture{text-align:center;color:#acdcc6;font-size:15px}canvas{display:block;width:min(100%,210px);height:auto;margin:auto}.keyboard{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px}
+button{font:inherit;color:inherit;background:#263d33;border:1px solid #afc7b6;border-radius:7px;min-height:44px;cursor:pointer;touch-action:manipulation}button:hover:not(:disabled){background:#3d5a4b}button:focus-visible{outline:3px solid #ffd98b;outline-offset:2px}button:disabled{cursor:default;opacity:.48}button.good{color:#a9f3bb}button.bad{color:#ffac99;text-decoration:line-through}.next{padding:6px 14px;margin-top:16px;background:#ffdc96;color:#202b23;border:0;font-weight:700}.next:hover:not(:disabled){background:#fff0c6}
+@media(max-width:560px){.game{grid-template-columns:minmax(0,1fr) 100px;gap:8px}.keyboard{grid-template-columns:repeat(7,minmax(0,1fr))}.game{margin:12px 0}.letter{height:29px}button{font-size:16px}}
+
+.player-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:20px 0}
+.player-form label{display:grid;gap:5px}.player-form input{min-height:44px;max-width:100%;border:1px solid #afc7b6;border-radius:7px;padding:8px 12px;background:#263d33;color:inherit;font:inherit}
+.player-form .next{margin:0}.progress,.ranking p,.back{color:#acdcc6}.ranking{margin-top:24px;border-top:1px dashed #afc7b6;padding-top:14px;overflow-wrap:anywhere}
+.ranking table{width:100%;border-collapse:collapse;font-size:clamp(.86rem,3vw,1rem)}.ranking th,.ranking td{padding:8px 5px;text-align:left;border-bottom:1px solid #afc7b655}.ranking p{font-size:.9rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/dashboard">← Voltar ao painel</a>
+<header><div><small>CEICIM</small><h1>Forca Espacial</h1></div><div class="clock"><span>Tempo da partida</span><strong id="clock">00:00.0</strong></div></header>
+<form class="player-form" id="player-form">
+<label for="player-name">Nome ou apelido<input id="player-name" maxlength="24" required autocomplete="off"></label>
+<button class="next" type="submit">Começar partida</button>
+</form>
+<section id="match" hidden aria-label="Partida">
+<p class="progress" id="progress"></p>
+<section class="game" aria-label="Rodada">
+<div><h2 id="question">Escolha uma letra para descobrir a palavra.</h2><div class="word" id="word"></div><p class="status" id="status" role="status"></p></div>
+<div class="picture"><canvas id="astronaut" width="420" height="420" aria-hidden="true"></canvas><div id="errors">Erros: 0 de 6</div></div>
+</section>
+<div class="keyboard" id="keyboard" aria-label="Alfabeto"></div>
+<button class="next" id="next" hidden>Próxima pergunta</button>
+</section>
+<section class="ranking" aria-labelledby="ranking-title">
+<h2 id="ranking-title">Ranking do laboratório</h2>
+<p>Mais acertos primeiro. Em caso de empate, vence o menor tempo. O pódio fica salvo neste navegador.</p>
+<p id="ranking-empty">O pódio aparece após a primeira partida.</p>
+<table id="ranking-table" hidden><thead><tr><th>Posição</th><th>Nome</th><th>Acertos</th><th>Tempo</th></tr></thead><tbody id="ranking-body"></tbody></table>
+</section>
+</main>
+<script>
+const rounds = [
+  ['Em qual planeta nós vivemos?', 'TERRA'],
+  ['Qual estrela ilumina a Terra durante o dia?', 'SOL'],
+  ['Qual é o satélite natural da Terra?', 'LUA'],
+  ['Qual planeta é conhecido como Planeta Vermelho?', 'MARTE'],
+  ['Qual planeta é famoso pelos seus anéis?', 'SATURNO'],
+  ['Qual instrumento usamos para observar melhor os astros?', 'TELESCÓPIO'],
+  ['Como chamamos a pessoa que viaja ao espaço?', 'ASTRONAUTA'],
+  ['Que veículo leva astronautas ao espaço?', 'FOGUETE'],
+  ['Qual é o nome da nossa galáxia?', 'VIA LÁCTEA']
+];
+const limit = 6;
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const byId = id => document.getElementById(id);
+const canvas = byId('astronaut');
+const ctx = canvas.getContext('2d');
+ctx.scale(2,2);
+const buttons = new Map();
+let deck = [], round = null, chosen = new Set(), mistakes = 0, active = false, startedAt = 0;
+let player = '', correct = 0;
+const rankingKey = 'ceicim.forca.ranking.v1';
+
+function readRanking() {
+  try {
+    const records = JSON.parse(localStorage.getItem(rankingKey) ?? '[]');
+    return Array.isArray(records) ? records.filter(record =>
+      typeof record?.player === 'string' && Number.isInteger(record.correct) &&
+      record.correct >= 0 && record.correct <= rounds.length &&
+      Number.isInteger(record.duration) && record.duration >= 0
+    ).slice(0,3) : [];
+  } catch {
+    return [];
+  }
+}
+
+let ranking = readRanking();
+
+function renderRanking() {
+  byId('ranking-table').hidden = !ranking.length;
+  byId('ranking-empty').hidden = !!ranking.length;
+  byId('ranking-body').replaceChildren(...ranking.map((record, index) => {
+    const row = document.createElement('tr');
+    for (const value of [index + 1, record.player, record.correct + '/' + rounds.length, formatTime(record.duration)]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  }));
+}
+
+function recordResult(duration) {
+  const updatedRanking = [...readRanking(), ...ranking, {player, correct, duration}]
+    .sort((a,b) => b.correct - a.correct || a.duration - b.duration);
+  const names = new Set();
+  ranking = updatedRanking.filter(record => {
+    const name = record.player.toLocaleLowerCase('pt-BR');
+    if (names.has(name)) return false;
+    names.add(name);
+    return true;
+  }).slice(0,3);
+  renderRanking();
+  try {
+    localStorage.setItem(rankingKey, JSON.stringify(ranking));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+function stroke(path, color = '#f3edd7') {
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  path(ctx);
+  ctx.lineWidth = 4.4;
+  ctx.globalAlpha = .22;
+  ctx.stroke();
+  ctx.lineWidth = 2.25;
+  ctx.globalAlpha = .95;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function line(points, color) {
+  stroke(p => {
+    p.moveTo(...points[0]);
+    points.slice(1).forEach(point => p.lineTo(...point));
+  }, color);
+}
+
+function draw() {
+  ctx.clearRect(0,0,210,210);
+  for (const [x,y] of [[32,39],[167,24],[182,105],[24,134],[154,161]]) {
+    line([[x-4,y],[x+4,y]], '#a2c7b4');
+    line([[x,y-4],[x,y+4]], '#a2c7b4');
+  }
+  stroke(p => p.ellipse(105,192,71,10,0,0,Math.PI*2), '#8bad9d');
+  if (mistakes >= 1) {
+    stroke(p => p.ellipse(103,49,28,30,0,0,Math.PI*2));
+    stroke(p => p.roundRect(83,37,40,23,9), '#ffd98b');
+    line([[88,45],[97,41]], '#ffd98b');
+  }
+  if (mistakes >= 2) {
+    stroke(p => p.roundRect(79,79,49,63,10));
+    stroke(p => p.roundRect(91,91,25,18,4), '#ffd98b');
+    line([[82,124],[125,124]]);
+  }
+  if (mistakes >= 3) line([[79,86],[63,96],[48,119],[57,126],[79,107]]);
+  if (mistakes >= 4) line([[128,86],[145,94],[158,76],[166,82],[151,109],[128,105]]);
+  if (mistakes >= 5) line([[83,140],[79,169],[67,174],[67,183],[92,183],[99,142]]);
+  if (mistakes >= 6) line([[108,142],[116,183],[143,183],[143,175],[129,169],[125,140]]);
+}
+
+function formatTime(duration) {
+  const seconds = Math.floor(duration / 1000);
+  const two = number => String(number).padStart(2,'0');
+  return two(Math.floor(seconds/60)) + ':' + two(seconds%60) + '.' + Math.floor(duration % 1000 / 100);
+}
+
+function showTime(duration = Math.floor(performance.now() - startedAt)) {
+  byId('clock').textContent = formatTime(duration);
+}
+
+function render(reveal = false) {
+  byId('word').replaceChildren(...Array.from(round[1], char => {
+    const span = document.createElement('span');
+    span.className = char === ' ' ? 'letter space' : 'letter';
+    const visible = reveal || chosen.has(normalize(char));
+    span.textContent = visible ? char : '';
+    if (char !== ' ') span.setAttribute('aria-label', visible ? char : 'Letra oculta');
+    return span;
+  }));
+  byId('errors').textContent = 'Erros: ' + mistakes + ' de ' + limit;
+  draw();
+}
+
+function guess(letter) {
+  if (!active || chosen.has(letter)) return;
+  chosen.add(letter);
+  const answer = normalize(round[1]);
+  const hit = answer.includes(letter);
+  buttons.get(letter).className = hit ? 'good' : 'bad';
+  buttons.get(letter).disabled = true;
+  if (!hit) mistakes++;
+  const won = [...answer].every(char => char === ' ' || chosen.has(char));
+  const finished = won || mistakes === limit;
+  render(finished);
+  if (finished) {
+    active = false;
+    if (won) correct++;
+    if (!deck.length) {
+      finishMatch();
+      return;
+    }
+    buttons.forEach(button => button.disabled = true);
+    byId('status').textContent = (won ? 'Você acertou! ' : 'A palavra era ') + round[1] + '.';
+    byId('next').textContent = 'Próxima pergunta';
+    byId('next').hidden = false;
+    byId('next').focus();
+  } else {
+    byId('status').textContent = hit ? 'Boa! A letra ' + letter + ' apareceu.' : 'A letra ' + letter + ' não está na palavra.';
+  }
+}
+
+function finishMatch() {
+  const duration = Math.floor((performance.now() - startedAt) / 100) * 100;
+  showTime(duration);
+  buttons.forEach(button => button.disabled = true);
+  const saved = recordResult(duration);
+  byId('progress').textContent = 'Partida concluída';
+  byId('status').textContent = player + ', você acertou ' + correct + ' de ' + rounds.length +
+    ' perguntas em ' + formatTime(duration) + '. A última resposta era ' + round[1] + '.' +
+    (saved ? '' : ' O navegador não conseguiu salvar o pódio.');
+  byId('player-form').hidden = false;
+  byId('player-name').focus();
+}
+
+function startMatch(event) {
+  event.preventDefault();
+  const input = byId('player-name');
+  player = input.value.trim().replace(/\s+/g, ' ');
+  if (!player) {
+    input.value = '';
+    input.reportValidity();
+    return;
+  }
+  correct = 0;
+  deck = [...rounds];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [deck[i],deck[j]] = [deck[j],deck[i]];
+  }
+  byId('player-form').hidden = true;
+  byId('match').hidden = false;
+  startedAt = performance.now();
+  startRound();
+}
+
+function startRound() {
+  round = deck.pop();
+  byId('progress').textContent = player + ' · Pergunta ' + (rounds.length - deck.length) + ' de ' + rounds.length;
+  chosen = new Set();
+  mistakes = 0;
+  active = true;
+  byId('question').textContent = round[0];
+  byId('status').textContent = '';
+  byId('next').hidden = true;
+  buttons.forEach(button => {
+    button.disabled = false;
+    button.className = '';
+  });
+  buttons.get('A').focus();
+  showTime();
+  render();
+}
+
+for (const letter of alphabet) {
+  const button = document.createElement('button');
+  button.textContent = letter;
+  button.disabled = true;
+  button.addEventListener('click', () => guess(letter));
+  buttons.set(letter,button);
+  byId('keyboard').append(button);
+}
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const letter = normalize(event.key);
+  if (buttons.has(letter)) guess(letter);
+});
+byId('next').addEventListener('click', startRound);
+byId('player-form').addEventListener('submit', startMatch);
+setInterval(() => { if (byId('player-form').hidden) showTime(); }, 100);
+renderRanking();
+draw();
+</script>
+</body>
+</html>
