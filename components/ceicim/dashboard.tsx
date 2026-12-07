@@ -155,7 +155,7 @@ const navItems: { value: View; label: string; icon: typeof LayoutDashboard }[] =
   { value: "armarios", label: "Armários", icon: Warehouse },
   { value: "movimentar", label: "Registrar saída", icon: ArrowUpFromLine },
   { value: "agenda", label: "Agenda de visitas", icon: CalendarDays },
-  { value: "documentos", label: "Documentos", icon: FileText },
+  { value: "documentos", label: "Documentos de Estagiário", icon: FileText },
   { value: "arquivados", label: "Arquivados", icon: Archive },
 ];
 
@@ -788,17 +788,17 @@ function DocumentsView() {
   return (
     <section className="view-stack">
       <div className="section-actions">
-        <div><p className="eyebrow">Apoio aos estagiários</p><h2>Documentos</h2><p>Guarde modelos e comprovantes úteis para justificar o ponto do estágio.</p></div>
+        <div><p className="eyebrow">Apoio aos estagiários</p><h2>Documentos de Estagiário</h2><p>Guarde modelos, justificativas e comprovantes úteis para o estágio.</p></div>
       </div>
       <article className="panel">
-        <div className="panel-heading"><div><p className="eyebrow">Novo arquivo</p><h3>Enviar documento</h3></div></div>
+        <div className="panel-heading"><div><p className="eyebrow">Novo arquivo</p><h3>Enviar documento de estagiário</h3></div></div>
         <form onSubmit={uploadDocument} className="form-grid">
           <label className="field full"><span>Selecione o arquivo</span><Input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required /><small>Formatos aceitos: PDF, JPG, PNG, DOC e DOCX. Máximo de 10 MB.</small></label>
           <div className="full form-submit"><Button type="submit" disabled={uploading}>{uploading ? <><RefreshCw className="spin" />Enviando...</> : <><Upload />Enviar documento</>}</Button></div>
         </form>
       </article>
       <article className="panel table-panel">
-        <div className="panel-heading"><div><p className="eyebrow">Arquivos disponíveis</p><h3>Documentos salvos</h3></div><Button variant="outline" size="sm" onClick={() => void loadDocuments()} disabled={loadingDocuments}><RefreshCw className={loadingDocuments ? "spin" : ""} />Atualizar</Button></div>
+        <div className="panel-heading"><div><p className="eyebrow">Arquivos disponíveis</p><h3>Documentos de estagiário salvos</h3></div><Button variant="outline" size="sm" onClick={() => void loadDocuments()} disabled={loadingDocuments}><RefreshCw className={loadingDocuments ? "spin" : ""} />Atualizar</Button></div>
         {loadingDocuments ? <div className="loading-line"><RefreshCw className="spin" />Carregando documentos...</div> : documents.length ? (
           <Table>
             <TableHeader><TableRow><TableHead>Documento</TableHead><TableHead>Tamanho</TableHead><TableHead>Enviado em</TableHead><TableHead className="text-right">Baixar</TableHead></TableRow></TableHeader>
