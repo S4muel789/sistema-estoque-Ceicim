@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import "./hangman.css";
 
 import HangmanGame from "@/components/ceicim/hangman-game";
 import { getCurrentUser } from "@/lib/auth";
