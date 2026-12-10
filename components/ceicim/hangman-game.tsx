@@ -17,6 +17,8 @@ type Phase = "idle" | "playing" | "between" | "finished";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const maxMistakes = 6;
+const questionsPerGame = 10;
+const lastDeckStorageKey = "ceicim-hangman-last-deck";
 
 function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleUpperCase("pt-BR");
@@ -34,6 +36,20 @@ function shuffle<T>(items: T[]) {
     [result[index], result[target]] = [result[target], result[index]];
   }
   return result;
+}
+
+function createGameDeck(questions: Question[]) {
+  const deck = shuffle(questions).slice(0, questionsPerGame);
+  const previousOrder = window.localStorage.getItem(lastDeckStorageKey);
+  const currentOrder = deck.map((question) => question.id).join(",");
+
+  // Se o sorteio repetir exatamente a partida anterior, gira a sequência.
+  if (deck.length > 1 && currentOrder === previousOrder) {
+    deck.push(deck.shift()!);
+  }
+
+  window.localStorage.setItem(lastDeckStorageKey, deck.map((question) => question.id).join(","));
+  return deck;
 }
 
 async function api(payload?: Record<string, unknown>) {
@@ -132,7 +148,7 @@ export default function HangmanGame({ user }: { user: User }) {
     if (name.length < 2) { toast.error("Informe um nome ou apelido com pelo menos 2 caracteres."); return; }
     if (!activeQuestions.length) { toast.error("Não há perguntas ativas. Peça ao administrador para cadastrar uma pergunta."); return; }
     setPlayerName(name);
-    setDeck(shuffle(activeQuestions));
+    setDeck(createGameDeck(activeQuestions));
     setRoundIndex(0); setChosen([]); setMistakes(0); setCorrect(0); setIncorrect(0); setRoundWon(false);
     const now = Date.now(); setStartedAt(now); setDuration(0); setPhase("playing");
   }
@@ -230,7 +246,7 @@ export default function HangmanGame({ user }: { user: User }) {
       <section className="blackboard" ref={boardRef}>
         <header className="board-header"><div><span>MISSÃO CEICIM</span><h1>Forca Espacial</h1><p>Descubra as palavras antes que o astronauta fique completo.</p></div><div className="board-controls"><div className="game-clock"><Clock3 /><span>Tempo</span><strong>{formatTime(duration)}</strong></div><button className="fullscreen-button" type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"} title={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"}>{fullscreen ? <Minimize2 /> : <Maximize2 />}<span>{fullscreen ? "Sair" : "Tela inteira"}</span></button></div></header>
 
-        {loading ? <div className="game-message">Carregando missão...</div> : phase === "idle" ? <form className="player-start" onSubmit={startGame}><label><span>Nome ou apelido do jogador</span><Input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} placeholder="Digite seu nome" autoFocus /></label><Button type="submit">Começar missão</Button><small>{activeQuestions.length} {activeQuestions.length === 1 ? "pergunta ativa" : "perguntas ativas"}</small></form> : phase === "finished" ? <div className="final-card"><Trophy /><span>Missão concluída!</span><h2>{playerName}, você acertou {correct} de {deck.length}</h2><div className="final-results"><strong>{correct} certas</strong><strong>{incorrect} erradas</strong></div><p>Tempo final: <strong>{formatTime(duration)}</strong></p><Button onClick={resetGame}><RotateCcw />Jogar novamente</Button></div> : current && <>
+        {loading ? <div className="game-message">Carregando missão...</div> : phase === "idle" ? <form className="player-start" onSubmit={startGame}><label><span>Nome ou apelido do jogador</span><Input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} placeholder="Digite seu nome" autoFocus /></label><Button type="submit">Começar missão</Button><small>{Math.min(activeQuestions.length, questionsPerGame)} perguntas por partida · ordem embaralhada</small></form> : phase === "finished" ? <div className="final-card"><Trophy /><span>Missão concluída!</span><h2>{playerName}, você acertou {correct} de {deck.length}</h2><div className="final-results"><strong>{correct} certas</strong><strong>{incorrect} erradas</strong></div><p>Tempo final: <strong>{formatTime(duration)}</strong></p><Button onClick={resetGame}><RotateCcw />Jogar novamente</Button></div> : current && <>
           <div className="round-progress"><span>{playerName}</span><strong>Pergunta {roundIndex + 1} de {deck.length}</strong><span className="answer-totals"><b>{correct} certas</b><b>{incorrect} erradas</b></span></div>
           <div className="game-grid"><section className="word-area"><h2>{current.clue}</h2><div className="secret-word" aria-label="Palavra secreta">{[...current.answer].map((char, index) => { const normalized = normalize(char); const visible = char === " " || char === "-" || chosen.includes(normalized) || phase === "between"; return <span className={char === " " ? "word-space" : "word-letter"} key={`${char}-${index}`}>{visible ? char : ""}</span>; })}</div><p className={`round-status ${phase === "between" ? roundWon ? "won" : "lost" : ""}`}>{phase === "between" ? roundWon ? "Resposta certa! Excelente trabalho. Próxima pergunta em instantes..." : `Pergunta errada! Você abandonou o astronauta no espaço. A resposta era ${current.answer}. Próxima pergunta em instantes...` : mistakes ? `Atenção: ${mistakes} ${mistakes === 1 ? "erro" : "erros"}.` : "Escolha uma letra para começar."}</p></section><aside className="astronaut-area"><Astronaut mistakes={mistakes} /><strong>{mistakes} de {maxMistakes} erros</strong></aside></div>
           <div className="space-keyboard">{alphabet.map((letter) => { const used = chosen.includes(letter); const hit = used && normalizedAnswer.includes(letter); return <button key={letter} disabled={used || phase === "between"} className={used ? hit ? "key-hit" : "key-miss" : ""} onClick={() => chooseLetter(letter)}>{letter}</button>; })}</div>
