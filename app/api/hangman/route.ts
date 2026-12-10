@@ -78,11 +78,11 @@ export async function POST(request: NextRequest) {
       if (!Number.isInteger(correctAnswers) || correctAnswers < 0 || correctAnswers > totalQuestions) return invalid("Pontuação inválida.");
       if (!Number.isInteger(durationMs) || durationMs < 1000 || durationMs > 60 * 60 * 1000) return invalid("Tempo da partida inválido.");
 
-      await db.insert(hangmanScores).values({ playerName, correctAnswers, totalQuestions, durationMs, createdAt: now });
+      const [savedScore] = await db.insert(hangmanScores).values({ playerName, correctAnswers, totalQuestions, durationMs, createdAt: now }).returning({ id: hangmanScores.id });
       const scores = await db.select().from(hangmanScores)
         .orderBy(desc(hangmanScores.correctAnswers), asc(hangmanScores.durationMs), asc(hangmanScores.createdAt))
         .limit(100);
-      return Response.json({ ranking: topScores(scores), message: "Resultado registrado no ranking." }, { status: 201 });
+      return Response.json({ ranking: topScores(scores), scoreId: savedScore.id, message: "Resultado registrado no ranking." }, { status: 201 });
     }
 
     if (user.role !== "administrador") return forbidden();
