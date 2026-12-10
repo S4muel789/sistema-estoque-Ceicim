@@ -14,7 +14,7 @@ type Question = { id: number; clue: string; answer: string; active: boolean; cre
 type Score = { id: number; playerName: string; correctAnswers: number; totalQuestions: number; durationMs: number; createdAt: number };
 type GameData = { questions: Question[]; ranking: Score[]; canManage: boolean };
 type ApiResult = GameData & { error?: string; message?: string; scoreId?: number };
-type Phase = "idle" | "playing" | "between" | "finished";
+type Phase = "intro" | "idle" | "playing" | "between" | "finished";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const maxMistakes = 6;
@@ -102,7 +102,7 @@ function Podium({ ranking, embedded = false }: { ranking: Score[]; embedded?: bo
 export default function HangmanGame({ user }: { user: User }) {
   const [data, setData] = useState<GameData>({ questions: [], ranking: [], canManage: user.role === "administrador" });
   const [loading, setLoading] = useState(true);
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<Phase>("intro");
   const [playerName, setPlayerName] = useState("");
   const [deck, setDeck] = useState<Question[]>([]);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -141,6 +141,11 @@ export default function HangmanGame({ user }: { user: User }) {
     document.addEventListener("fullscreenchange", updateFullscreen);
     return () => document.removeEventListener("fullscreenchange", updateFullscreen);
   }, []);
+  useEffect(() => {
+    if (phase !== "intro") return;
+    const timer = window.setTimeout(() => setPhase("idle"), 4200);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   const activeQuestions = useMemo(() => data.questions.filter((question) => question.active), [data.questions]);
   const current = deck[roundIndex];
@@ -244,7 +249,7 @@ export default function HangmanGame({ user }: { user: User }) {
       <nav className="hangman-topbar"><a href="/dashboard"><ArrowLeft />Voltar ao painel</a><span>CEICIM · Experiência educativa</span>{data.canManage ? <Button variant="outline" onClick={() => setManagerOpen((value) => !value)}><Settings2 />{managerOpen ? "Fechar perguntas" : "Gerenciar perguntas"}</Button> : <span />}</nav>
 
       {managerOpen && data.canManage && <section className="question-manager">
-        <div className="manager-heading"><div><span>Área do administrador</span><h2>Perguntas da Forca Espacial</h2><p>Crie, edite, ative ou desative perguntas sem alterar o código do sistema.</p></div><strong>{activeQuestions.length} ativas</strong></div>
+        <div className="manager-heading"><div><span>Área do administrador</span><h2>Perguntas da Missão CEICIM</h2><p>Crie, edite, ative ou desative perguntas sem alterar o código do sistema.</p></div><strong>{activeQuestions.length} ativas</strong></div>
         <form className="question-form" onSubmit={saveQuestion} key={editing?.id ?? "new"}>
           <label><span>Pergunta ou dica</span><Textarea name="clue" defaultValue={editing?.clue ?? ""} placeholder="Ex.: Qual planeta é conhecido como Planeta Vermelho?" required minLength={5} maxLength={180} /></label>
           <label><span>Resposta</span><Input name="answer" defaultValue={editing?.answer ?? ""} placeholder="Ex.: MARTE" required minLength={2} maxLength={60} /></label>
@@ -254,16 +259,16 @@ export default function HangmanGame({ user }: { user: User }) {
       </section>}
 
       <section className="blackboard" ref={boardRef}>
-        <header className="board-header"><div><span>MISSÃO CEICIM</span><h1>Forca Espacial</h1><p>Descubra as palavras antes que o astronauta fique completo.</p></div><div className="board-controls"><div className="game-clock"><Clock3 /><span>Tempo</span><strong>{formatTime(duration)}</strong></div><button className="fullscreen-button" type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"} title={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"}>{fullscreen ? <Minimize2 /> : <Maximize2 />}<span>{fullscreen ? "Sair" : "Tela inteira"}</span></button></div></header>
+        {phase === "intro" ? <div className="mission-intro" aria-label="Abertura da Missão CEICIM"><div className="intro-stars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div><div className="intro-astronaut"><Astronaut mistakes={maxMistakes} /></div><div className="intro-copy"><span>EXPERIÊNCIA EDUCATIVA</span><h1>Missão CEICIM</h1><p>Prepare-se para salvar o astronauta!</p><small>A missão começa em instantes...</small></div></div> : <><header className="board-header"><div><span>JOGO EDUCATIVO</span><h1>Missão CEICIM</h1><p>Descubra as palavras antes que o astronauta fique completo.</p></div><div className="board-controls"><div className="game-clock"><Clock3 /><span>Tempo</span><strong>{formatTime(duration)}</strong></div><button className="fullscreen-button" type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"} title={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"}>{fullscreen ? <Minimize2 /> : <Maximize2 />}<span>{fullscreen ? "Sair" : "Tela inteira"}</span></button></div></header>
 
         {loading ? <div className="game-message">Carregando missão...</div> : phase === "idle" ? <form className="player-start" onSubmit={startGame}><label><span>Nome ou apelido do jogador</span><Input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} placeholder="Digite seu nome" autoFocus /></label><Button type="submit">Começar missão</Button><small>{Math.min(activeQuestions.length, questionsPerGame)} perguntas por partida · ordem embaralhada</small></form> : phase === "finished" ? <div className="final-card"><Trophy /><span>Missão concluída!</span><h2>{playerName}, você acertou {correct} de {deck.length}</h2><div className="final-results"><strong>{correct} certas</strong><strong>{incorrect} erradas</strong><strong>{formatTime(duration)}</strong></div>{resultReady ? <><p className={`podium-result ${data.ranking.some((score) => score.id === currentScoreId) ? "qualified" : "not-qualified"}`}>{data.ranking.some((score) => score.id === currentScoreId) ? `Parabéns! Você ficou em ${data.ranking.findIndex((score) => score.id === currentScoreId) + 1}º lugar no pódio!` : "Infelizmente, você não ficou no pódio."}</p><Podium ranking={data.ranking} embedded /><small className="automatic-return">Voltando ao início automaticamente em 10 segundos...</small></> : <p>Calculando sua colocação...</p>}</div> : current && <>
           <div className="round-progress"><span>{playerName}</span><strong>Pergunta {roundIndex + 1} de {deck.length}</strong><span className="answer-totals"><b>{correct} certas</b><b>{incorrect} erradas</b></span></div>
           <div className="game-grid"><section className="word-area"><h2>{current.clue}</h2><div className="secret-word" aria-label="Palavra secreta">{[...current.answer].map((char, index) => { const normalized = normalize(char); const visible = char === " " || char === "-" || chosen.includes(normalized) || phase === "between"; return <span className={char === " " ? "word-space" : "word-letter"} key={`${char}-${index}`}>{visible ? char : ""}</span>; })}</div><p className={`round-status ${phase === "between" ? roundWon ? "won" : "lost" : ""}`}>{phase === "between" ? roundWon ? "Resposta certa! Excelente trabalho. Próxima pergunta em instantes..." : `Pergunta errada! Você abandonou o astronauta no espaço. A resposta era ${current.answer}. Próxima pergunta em instantes...` : mistakes ? `Atenção: ${mistakes} ${mistakes === 1 ? "erro" : "erros"}.` : "Escolha uma letra para começar."}</p></section><aside className="astronaut-area"><Astronaut mistakes={mistakes} /><strong>{mistakes} de {maxMistakes} erros</strong></aside></div>
           <div className="space-keyboard">{alphabet.map((letter) => { const used = chosen.includes(letter); const hit = used && normalizedAnswer.includes(letter); return <button key={letter} disabled={used || phase === "between"} className={used ? hit ? "key-hit" : "key-miss" : ""} onClick={() => chooseLetter(letter)}>{letter}</button>; })}</div>
           {phase === "between" && <div className="next-round"><Button onClick={() => void nextRound()}>{roundIndex + 1 === deck.length ? "Finalizar agora" : "Próxima pergunta agora"}</Button></div>}
-        </>}
+        </>}</>}
       </section>
-      {phase !== "finished" && <Podium ranking={data.ranking} />}
+      {phase !== "intro" && phase !== "finished" && <Podium ranking={data.ranking} />}
     </main>
   );
 }
