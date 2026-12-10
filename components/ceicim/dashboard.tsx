@@ -517,8 +517,8 @@ export default function Dashboard({ user }: { user: CurrentUser }) {
                   </SidebarMenuItem>
                 ))}
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Forca Espacial" className="nav-button">
-                    <a href="/jogos/forca"><Gamepad2 /><span>Forca Espacial</span></a>
+                  <SidebarMenuButton asChild tooltip="Missão CEICIM" className="nav-button">
+                    <a href="/jogos/forca"><Gamepad2 /><span>Missão CEICIM</span></a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 {isAdmin && <SidebarMenuItem><SidebarMenuButton onClick={() => window.location.assign("/usuarios")} tooltip="Usuários" className="nav-button"><UserCog /><span>Usuários</span></SidebarMenuButton></SidebarMenuItem>}
@@ -822,7 +822,7 @@ function AboutSystemView() {
     { icon: ArrowUpFromLine, title: "Saída de materiais", text: "Registra quantidade retirada, setor de destino, responsável e observação, preservando a rastreabilidade." },
     { icon: CalendarDays, title: "Controle de visitas", text: "Organiza escolas e grupos pelo calendário e permite anexar a ficha de visitantes em PDF a cada agendamento." },
     { icon: FileText, title: "Documentos de estagiário", text: "Armazena modelos, justificativas e comprovantes para facilitar o trabalho dos atuais e futuros estagiários." },
-    { icon: Gamepad2, title: "Forca Espacial", text: "Oferece uma atividade educativa com perguntas administráveis, cronômetro, astronauta e ranking com pódio." },
+    { icon: Gamepad2, title: "Missão CEICIM", text: "Oferece uma atividade educativa com perguntas administráveis, cronômetro, astronauta e ranking com pódio." },
   ];
   return (
     <section className="view-stack about-system">
