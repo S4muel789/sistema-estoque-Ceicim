@@ -13,6 +13,7 @@ type User = { id: number; name: string; username: string; role: "administrador" 
 type Question = { id: number; clue: string; answer: string; active: boolean; createdAt: number; updatedAt: number };
 type Score = { id: number; playerName: string; correctAnswers: number; totalQuestions: number; durationMs: number; createdAt: number };
 type GameData = { questions: Question[]; ranking: Score[]; canManage: boolean };
+type ApiResult = GameData & { error?: string; message?: string; scoreId?: number };
 type Phase = "idle" | "playing" | "between" | "finished";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -58,7 +59,7 @@ async function api(payload?: Record<string, unknown>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   } : { cache: "no-store" });
-  const result = await response.json() as GameData & { error?: string; message?: string };
+  const result = await response.json() as ApiResult;
   if (response.status === 401) window.location.replace("/");
   if (!response.ok) throw new Error(result.error || "Não foi possível concluir a operação.");
   return result;
@@ -79,10 +80,10 @@ function Astronaut({ mistakes }: { mistakes: number }) {
   );
 }
 
-function Podium({ ranking }: { ranking: Score[] }) {
+function Podium({ ranking, embedded = false }: { ranking: Score[]; embedded?: boolean }) {
   const order = ranking.length > 1 ? [ranking[1], ranking[0], ranking[2]] : [undefined, ranking[0], undefined];
   return (
-    <section className="hangman-ranking" aria-labelledby="podium-title">
+    <section className={`hangman-ranking${embedded ? " podium-embedded" : ""}`} aria-label="Pódio do CEICIM">
       <div className="hangman-section-title"><Trophy /><div><span>Melhores exploradores</span><h2 id="podium-title">Pódio do CEICIM</h2></div></div>
       {ranking.length ? <div className="podium">
         {order.map((score, index) => {
@@ -112,6 +113,8 @@ export default function HangmanGame({ user }: { user: User }) {
   const [startedAt, setStartedAt] = useState(0);
   const [duration, setDuration] = useState(0);
   const [roundWon, setRoundWon] = useState(false);
+  const [currentScoreId, setCurrentScoreId] = useState<number | null>(null);
+  const [resultReady, setResultReady] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   const [editing, setEditing] = useState<Question | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,7 +152,7 @@ export default function HangmanGame({ user }: { user: User }) {
     if (!activeQuestions.length) { toast.error("Não há perguntas ativas. Peça ao administrador para cadastrar uma pergunta."); return; }
     setPlayerName(name);
     setDeck(createGameDeck(activeQuestions));
-    setRoundIndex(0); setChosen([]); setMistakes(0); setCorrect(0); setIncorrect(0); setRoundWon(false);
+    setRoundIndex(0); setChosen([]); setMistakes(0); setCorrect(0); setIncorrect(0); setRoundWon(false); setCurrentScoreId(null); setResultReady(false);
     const now = Date.now(); setStartedAt(now); setDuration(0); setPhase("playing");
   }
 
@@ -179,8 +182,9 @@ export default function HangmanGame({ user }: { user: User }) {
     try {
       const result = await api({ action: "save_score", playerName, correctAnswers: finalCorrect, totalQuestions: deck.length, durationMs: finalDuration });
       setData((value) => ({ ...value, ranking: result.ranking ?? value.ranking }));
-      toast.success("Resultado registrado no pódio.");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar o resultado."); }
+      setCurrentScoreId(result.scoreId ?? null);
+      setResultReady(true);
+    } catch (error) { setResultReady(true); toast.error(error instanceof Error ? error.message : "Não foi possível salvar o resultado."); }
   }, [correct, deck.length, playerName, roundIndex, startedAt]);
 
   useEffect(() => {
@@ -189,8 +193,14 @@ export default function HangmanGame({ user }: { user: User }) {
     return () => window.clearTimeout(timer);
   }, [nextRound, phase]);
 
+  useEffect(() => {
+    if (phase !== "finished" || !resultReady) return;
+    const timer = window.setTimeout(resetGame, 7000);
+    return () => window.clearTimeout(timer);
+  }, [phase, resultReady]);
+
   function resetGame() {
-    setPhase("idle"); setDeck([]); setRoundIndex(0); setChosen([]); setMistakes(0); setCorrect(0); setIncorrect(0); setDuration(0); setRoundWon(false);
+    setPhase("idle"); setPlayerName(""); setDeck([]); setRoundIndex(0); setChosen([]); setMistakes(0); setCorrect(0); setIncorrect(0); setDuration(0); setRoundWon(false); setCurrentScoreId(null); setResultReady(false);
   }
 
   async function toggleFullscreen() {
@@ -246,14 +256,14 @@ export default function HangmanGame({ user }: { user: User }) {
       <section className="blackboard" ref={boardRef}>
         <header className="board-header"><div><span>MISSÃO CEICIM</span><h1>Forca Espacial</h1><p>Descubra as palavras antes que o astronauta fique completo.</p></div><div className="board-controls"><div className="game-clock"><Clock3 /><span>Tempo</span><strong>{formatTime(duration)}</strong></div><button className="fullscreen-button" type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"} title={fullscreen ? "Sair da tela inteira" : "Abrir em tela inteira"}>{fullscreen ? <Minimize2 /> : <Maximize2 />}<span>{fullscreen ? "Sair" : "Tela inteira"}</span></button></div></header>
 
-        {loading ? <div className="game-message">Carregando missão...</div> : phase === "idle" ? <form className="player-start" onSubmit={startGame}><label><span>Nome ou apelido do jogador</span><Input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} placeholder="Digite seu nome" autoFocus /></label><Button type="submit">Começar missão</Button><small>{Math.min(activeQuestions.length, questionsPerGame)} perguntas por partida · ordem embaralhada</small></form> : phase === "finished" ? <div className="final-card"><Trophy /><span>Missão concluída!</span><h2>{playerName}, você acertou {correct} de {deck.length}</h2><div className="final-results"><strong>{correct} certas</strong><strong>{incorrect} erradas</strong></div><p>Tempo final: <strong>{formatTime(duration)}</strong></p><Button onClick={resetGame}><RotateCcw />Jogar novamente</Button></div> : current && <>
+        {loading ? <div className="game-message">Carregando missão...</div> : phase === "idle" ? <form className="player-start" onSubmit={startGame}><label><span>Nome ou apelido do jogador</span><Input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} placeholder="Digite seu nome" autoFocus /></label><Button type="submit">Começar missão</Button><small>{Math.min(activeQuestions.length, questionsPerGame)} perguntas por partida · ordem embaralhada</small></form> : phase === "finished" ? <div className="final-card"><Trophy /><span>Missão concluída!</span><h2>{playerName}, você acertou {correct} de {deck.length}</h2><div className="final-results"><strong>{correct} certas</strong><strong>{incorrect} erradas</strong><strong>{formatTime(duration)}</strong></div>{resultReady ? <><p className={`podium-result ${data.ranking.some((score) => score.id === currentScoreId) ? "qualified" : "not-qualified"}`}>{data.ranking.some((score) => score.id === currentScoreId) ? `Parabéns! Você ficou em ${data.ranking.findIndex((score) => score.id === currentScoreId) + 1}º lugar no pódio!` : "Infelizmente, você não ficou no pódio."}</p><Podium ranking={data.ranking} embedded /><small className="automatic-return">Voltando ao início automaticamente em 7 segundos...</small></> : <p>Calculando sua colocação...</p>}<Button onClick={resetGame}><RotateCcw />Voltar ao início agora</Button></div> : current && <>
           <div className="round-progress"><span>{playerName}</span><strong>Pergunta {roundIndex + 1} de {deck.length}</strong><span className="answer-totals"><b>{correct} certas</b><b>{incorrect} erradas</b></span></div>
           <div className="game-grid"><section className="word-area"><h2>{current.clue}</h2><div className="secret-word" aria-label="Palavra secreta">{[...current.answer].map((char, index) => { const normalized = normalize(char); const visible = char === " " || char === "-" || chosen.includes(normalized) || phase === "between"; return <span className={char === " " ? "word-space" : "word-letter"} key={`${char}-${index}`}>{visible ? char : ""}</span>; })}</div><p className={`round-status ${phase === "between" ? roundWon ? "won" : "lost" : ""}`}>{phase === "between" ? roundWon ? "Resposta certa! Excelente trabalho. Próxima pergunta em instantes..." : `Pergunta errada! Você abandonou o astronauta no espaço. A resposta era ${current.answer}. Próxima pergunta em instantes...` : mistakes ? `Atenção: ${mistakes} ${mistakes === 1 ? "erro" : "erros"}.` : "Escolha uma letra para começar."}</p></section><aside className="astronaut-area"><Astronaut mistakes={mistakes} /><strong>{mistakes} de {maxMistakes} erros</strong></aside></div>
           <div className="space-keyboard">{alphabet.map((letter) => { const used = chosen.includes(letter); const hit = used && normalizedAnswer.includes(letter); return <button key={letter} disabled={used || phase === "between"} className={used ? hit ? "key-hit" : "key-miss" : ""} onClick={() => chooseLetter(letter)}>{letter}</button>; })}</div>
           {phase === "between" && <div className="next-round"><Button onClick={() => void nextRound()}>{roundIndex + 1 === deck.length ? "Finalizar agora" : "Próxima pergunta agora"}</Button></div>}
         </>}
       </section>
-      <Podium ranking={data.ranking} />
+      {phase !== "finished" && <Podium ranking={data.ranking} />}
     </main>
   );
 }
